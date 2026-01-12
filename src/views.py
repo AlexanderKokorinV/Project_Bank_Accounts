@@ -1,111 +1,57 @@
 import json
-from utils import get_transactions_from_excel, get_date_time, PATH_TO_EXCEL_FILE
+from src.utils import get_date_time, get_cards_data, get_top_transactions, get_transactions_from_excel, PATH_TO_EXCEL_FILE, get_currency_rates, get_stock_prices
 from datetime import datetime
+import pandas as pd
 
-def processing_home_page(current_date_time: str):
+
+def processing_home_page(date_str: str) -> dict:
     """Функция, принимающая на вход строку с датой и временем в формате YYYY-MM-DD HH:MM:SS
         и возвращающая JSON-ответ согласно ТЗ"""
-    if not isinstance(current_date_time, str):
-        return json.dumps({"error": "Передана не строка"}, ensure_ascii=False)
+
+    # 1. Определяем приветствие
     try:
-        date_time_obj = datetime.strptime(current_date_time, "%d-%m-%Y %H:%M:%S")
-        hour = date_time_obj.hour
+        dt_obj = datetime.strptime(date_str, "%Y-%m-%d %H:%M:%S")
     except ValueError:
-        return json.dumps({"error": "Неверный формат даты"}, ensure_ascii=False)
+        dt_obj = datetime.strptime(date_str, "%d.%m.%Y") # если дата приходит как "25.05.2019", используем формат "%d.%m.%Y"
 
+    hour = dt_obj.hour
     if 5 <= hour < 12:
-        greatings = "Доброе утро"
+        greeting = "Доброе утро"
     elif 12 <= hour < 17:
-        greatings = "Добрый день"
+        greeting = "Добрый день"
     elif 17 <= hour < 23:
-        greatings = "Добрый вечер"
+        greeting = "Добрый вечер"
     else:
-        greatings = "Доброй ночи"
+        greeting = "Доброй ночи"
 
-    # 2. Получаем данные из XLSX-файла
-    transactions = get_transactions_from_excel(PATH_TO_EXCEL_FILE)
 
-    total_spent = get_total_spent
-    cash_back = get_cash_back
-    top_transactions = get_top_transactions
+    # 2. Получаем данные (DataFrame) из XLSX-файла
+    df = get_transactions_from_excel(PATH_TO_EXCEL_FILE)
 
-    #2. Формируем словарь (структуру будущего JSON-ответа)
+    if not df.empty:
+        # Конвертируем колонку с датами в формат datetime
+        df['Дата операции'] = pd.to_datetime(df['Дата операции'], dayfirst=True)
+
+        # ОПРЕДЕЛЯЕМ ДИАПАЗОН:
+        # Конец — сама входящая дата (dt_obj)
+        # Начало — 1-е число того же месяца и года
+        start_date = dt_obj.replace(day=1, hour=0, minute=0, second=0)
+
+        # ФИЛЬТРУЕМ: только транзакции внутри этого месяца до текущего момента
+        df = df[(df['Дата операции'] >= start_date) & (df['Дата операции'] <= dt_obj)]
+
+    # 3. Формируем словарь, используя функции из модуля utils
     response_dict = {
-  "greeting": greatings,
-  "cards": [
-    {
-      "last_digits": "5814",
-      "total_spent": total_spent,
-      "cashback": cash_back
-    },
-    {
-      "last_digits": "7512",
-      "total_spent": 7.94,
-      "cashback": 0.08
+        "greeting": greeting,
+        "cards": get_cards_data(df),
+        "top_transactions": get_top_transactions(df),
+        "currency_rates": get_currency_rates(),  # Используем актуальные данные
+        "stock_prices": get_stock_prices()  # Используем актуальные данные
     }
-  ],
-  "top_transactions": [
-    {
-      "date": "21.12.2021",
-      "amount": 1198.23,
-      "category": "Переводы",
-      "description": "Перевод Кредитная карта. ТП 10.2 RUR"
-    },
-    {
-      "date": "20.12.2021",
-      "amount": 829.00,
-      "category": "Супермаркеты",
-      "description": "Лента"
-    },
-    {
-      "date": "20.12.2021",
-      "amount": 421.00,
-      "category": "Различные товары",
-      "description": "Ozon.ru"
-    },
-    {
-      "date": "16.12.2021",
-      "amount": -14216.42,
-      "category": "ЖКХ",
-      "description": "ЖКУ Квартира"
-    },
-    {
-      "date": "16.12.2021",
-      "amount": 453.00,
-      "category": "Бонусы",
-      "description": "Кешбэк за обычные покупки"
-    }
-  ],
-  "currency_rates": [
-    {
-      "currency": "USD",
-      "rate": 73.21
-    },
-    {
-      "currency": "EUR",
-      "rate": 87.08
-    }
-  ],
-  "stock_prices": [
-    {
-      "stock": "AAPL",
-      "price": 150.12
-    },
-    {
-      "stock": "AMZN",
-      "price": 3173.18
-    },
-    {
-      "stock": "GOOGL",
-      "price": 2742.39
-    },
-    {
-      "stock": "MSFT",
-      "price": 296.71
-    },
-    {
-      "stock": "TSLA",
-      "price": 1007.08
-    }
-  ]
-}
+
+    return response_dict
+
+current_time = get_date_time()
+result = processing_home_page(current_time)
+
+print(json.dumps(result, ensure_ascii=False, indent=4))
