@@ -1,23 +1,21 @@
 import json
 import logging
-import os
 from datetime import datetime
 from functools import wraps
-from typing import Optional, Any, Callable
-import pandas as pd
+from typing import Any, Callable, Optional
 
-from src.utils import get_transactions_from_excel, PATH_TO_EXCEL_FILE
+import pandas as pd  # type: ignore
 
 # Настройка логирования
 logger = logging.getLogger(__name__)
 
 
-def report_to_file(filename: Optional[str] = None):
+def report_to_file(filename: Optional[str] = None) -> None:
     """Декоратор для записи результата отчета в файл."""
 
-    def decorator(func: Callable):
+    def decorator(func: Callable) -> Callable:
         @wraps(func)
-        def wrapper(*args, **kwargs) -> Any:
+        def wrapper(*args: Any, **kwargs: Any) -> Any:
             result = func(*args, **kwargs)
 
             # Определяем имя файла, если filename не передан (None), генерируем имя по умолчанию
@@ -44,15 +42,13 @@ def report_to_file(filename: Optional[str] = None):
     # Позволяет использовать декоратор как @report_to_file так и @report_to_file(filename="...")
     if callable(filename):
         target_func = filename
-        filename = None # сбрасываем, чтобы сработало имя по умолчанию
-        return decorator(target_func)
-    return decorator
+        filename = None  # сбрасываем, чтобы сработало имя по умолчанию
+        return decorator(target_func)  # type: ignore
+    return decorator  # type: ignore
 
 
-@report_to_file
-def spending_by_category(transactions: pd.DataFrame,
-                         category: str,
-                         date: Optional[str] = None) -> pd.DataFrame:
+@report_to_file  # type: ignore
+def spending_by_category(transactions: pd.DataFrame, category: str, date: Optional[str] = None) -> pd.DataFrame:
     """
     Возвращает траты по заданной категории за последние три месяца от указанной даты
     """
@@ -74,16 +70,9 @@ def spending_by_category(transactions: pd.DataFrame,
     transactions["Дата операции"] = pd.to_datetime(transactions["Дата операции"], dayfirst=True)
 
     filtered_df = transactions[
-        (transactions["Категория"] == category) &
-        (transactions["Дата операции"] <= end_date) &
-        (transactions["Дата операции"] >= start_date)
-        ]
+        (transactions["Категория"] == category)
+        & (transactions["Дата операции"] <= end_date)
+        & (transactions["Дата операции"] >= start_date)
+    ]
 
     return filtered_df
-
-
-df = get_transactions_from_excel(PATH_TO_EXCEL_FILE)
-
-result = spending_by_category(df, "Супермаркеты", "31.12.2021")
-
-print(result)

@@ -1,12 +1,14 @@
-from typing import List, Dict
-
-from src.utils import get_transactions_from_excel, get_user_settings, get_date_time, get_cards_data, get_top_transactions, get_currency_rates, get_stock_prices
-from tests.conftest import mock_excel_file_path, mock_settings
-import pandas as pd
 from datetime import datetime
 
+import pandas as pd  # type: ignore
+from pytest_mock import MockerFixture
 
-def test_get_transactions_from_excel(mocker, mock_excel_file_path, mock_df):
+from src.utils import (get_cards_data, get_currency_rates, get_date_time, get_stock_prices, get_top_transactions,
+                       get_transactions_from_excel, get_user_settings)
+from tests.conftest import mock_excel_file_path, mock_settings
+
+
+def test_get_transactions_from_excel(mocker: MockerFixture, mock_excel_file_path: str, mock_df: pd.DataFrame) -> None:
     """Тест успешного чтения корректного excel файла"""
     # 1. Имитируем, что os.path.exists всегда возвращает True
     mocker.patch("os.path.exists", return_value=True)
@@ -19,11 +21,15 @@ def test_get_transactions_from_excel(mocker, mock_excel_file_path, mock_df):
 
     # 4. Проверки
     assert isinstance(result, pd.DataFrame)  # проверяем, что результат — действительно DataFrame
-    assert result.iloc[0]["test"] == 1 # проверяем значение из фикстуры mock_df
-    pd.read_excel.assert_called_once_with(mock_excel_file_path) # проверяем, что pandas вызывался ровно один раз с нашим путем
+    assert result.iloc[0]["test"] == 1  # проверяем значение из фикстуры mock_df
+    pd.read_excel.assert_called_once_with(
+        mock_excel_file_path
+    )  # проверяем, что pandas вызывался ровно один раз с нашим путем
 
 
-def test_get_transactions_mock_file_not_found(mocker, mock_excel_file_path):
+def test_get_transactions_mock_file_not_found(
+    mocker: MockerFixture, mock_excel_file_path: str, mock_df: pd.DataFrame
+) -> None:
     """Тест отсутствия файла FileNotFoundError"""
 
     # 1. Имитируем, что os.path.exists возвращает False
@@ -36,7 +42,7 @@ def test_get_transactions_mock_file_not_found(mocker, mock_excel_file_path):
     assert result == []  # Проверяем возврат пустого списка
 
 
-def test_get_transactions_mock_exception(mocker):
+def test_get_transactions_mock_exception(mocker: MockerFixture) -> None:
     """Тест критической ошибки чтения файла"""
 
     # 1. Имитируем, что файл существует
@@ -46,16 +52,16 @@ def test_get_transactions_mock_exception(mocker):
     mocker.patch("pandas.read_excel", side_effect=Exception("Excel read error"))
 
     # 3. Вызываем нашу функцию
-    result = get_transactions_from_excel(mock_excel_file_path)
+    result = get_transactions_from_excel(mock_excel_file_path)  # type: ignore
 
     # 4. Проверка
     assert result == []
 
 
-def test_get_user_settings(mocker, mock_settings):
+def test_get_user_settings(mocker: MockerFixture, mock_settings: dict) -> None:
     """Тест успешного чтения настроек из JSON"""
     # мокаем встроенную функцию open и json.load
-    mocker.patch("builtins.open", mocker.mock_open(read_data='{}'))
+    mocker.patch("builtins.open", mocker.mock_open(read_data="{}"))
     mocker.patch("json.load", return_value=mock_settings)
 
     result = get_user_settings()
@@ -64,7 +70,7 @@ def test_get_user_settings(mocker, mock_settings):
     assert result["user_currencies"] == ["GBP"]
 
 
-def test_get_user_settings_error(mocker):
+def test_get_user_settings_error(mocker: MockerFixture) -> None:
     """Тест поведения при ошибке (например, FileNotFoundError)"""
     # Имитируем исключение при попытке открыть файл
     mocker.patch("builtins.open", side_effect=FileNotFoundError)
@@ -76,7 +82,7 @@ def test_get_user_settings_error(mocker):
     assert "AAPL" in result["user_stocks"]
 
 
-def test_get_date_time(mocker):
+def test_get_date_time(mocker: MockerFixture) -> None:
     """Тест работы функции, возвращающей текущую дату и время"""
 
     # фиксируем момент времени, который будем имитировать
@@ -93,7 +99,7 @@ def test_get_date_time(mocker):
     assert result == "2025-12-20 15:30:45"
 
 
-def test_get_cards_data(cards_data) -> None:
+def test_get_cards_data(cards_data: pd.DataFrame) -> None:
     """Тест корректности расчета трат и кешбэка по разным картам"""
     result = get_cards_data(cards_data)
 
@@ -117,7 +123,7 @@ def test_get_cards_data_empty() -> None:
     assert get_cards_data(df) == []
 
 
-def test_get_top_transactions(cards_data) -> None:
+def test_get_top_transactions(cards_data: pd.DataFrame) -> None:
     """Тест корректности выбора ТОП-5 транзакций по модулю суммы."""
 
     result = get_top_transactions(cards_data)
@@ -144,7 +150,7 @@ def test_get_top_transactions_empty() -> None:
     assert get_top_transactions(df) == []
 
 
-def test_get_currency_rates(mocker, mock_apilayer, mock_settings) -> None:
+def test_get_currency_rates(mocker: MockerFixture, mock_apilayer: dict, mock_settings: dict) -> None:
     """Тест успешного получения курсов валют от apilayer"""
     # 1. Мокаем получение пользовательских настроек
     mocker.patch("src.utils.get_user_settings", return_value=mock_settings)
@@ -168,7 +174,7 @@ def test_get_currency_rates(mocker, mock_apilayer, mock_settings) -> None:
     assert result[1]["rate"] == 200
 
 
-def test_get_currency_rates_error(mocker):
+def test_get_currency_rates_error(mocker: MockerFixture) -> None:
     """Тест поведения при ошибке получения данных от apilayer"""
     # мокаем ошибку запроса
     mocker.patch("requests.get", side_effect=Exception("Любая ошибка"))
@@ -178,8 +184,9 @@ def test_get_currency_rates_error(mocker):
     assert result == []
 
 
-
-def test_get_stock_prices(mocker, mock_av_api_aapl, mock_av_api_amzn, mock_settings) -> None:
+def test_get_stock_prices(
+    mocker: MockerFixture, mock_av_api_aapl: dict, mock_av_api_amzn: dict, mock_settings: dict
+) -> None:
     """Тест успешного получения цен для двух акций."""
 
     # 1. Настраиваем, какие акции хотим получить (AAPL и AMZN)
@@ -206,7 +213,9 @@ def test_get_stock_prices(mocker, mock_av_api_aapl, mock_av_api_amzn, mock_setti
     assert result[1]["price"] == 150.00
 
 
-def test_get_stock_prices_error_handling(mocker, mock_av_api_aapl,mock_av_error_response, mock_settings):
+def test_get_stock_prices_error_handling(
+    mocker: MockerFixture, mock_av_api_aapl: dict, mock_av_error_response: dict, mock_settings: dict
+) -> None:
     """Тест обработки ошибки для одной акции"""
 
     # 1. Настраиваем, какие акции хотим получить (AAPL и GOOGL)
